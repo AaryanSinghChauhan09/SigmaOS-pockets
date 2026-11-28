@@ -255,6 +255,32 @@ impl PocketDb {
             .collect()
     }
 
+    /// `apt list --upgradable` analogue: installed packages whose
+    /// pocket candidate is a strictly newer version. Returns
+    /// `(installed, candidate)` pairs sorted by name.
+    pub fn upgradable(&self, installed: &[Package]) -> Vec<(Package, Package)> {
+        let cands = self.candidates();
+        let mut out: Vec<(Package, Package)> = installed
+            .iter()
+            .filter_map(|ip| {
+                cands.get(&ip.name).and_then(|cand| {
+                    let (Some(cv), Some(iv)) =
+                        (Version::parse(&cand.version), Version::parse(&ip.version))
+                    else {
+                        return None;
+                    };
+                    if cv > iv {
+                        Some((ip.clone(), cand.clone()))
+                    } else {
+                        None
+                    }
+                })
+            })
+            .collect();
+        out.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+        out
+    }
+
     /// Serialize pocket-selected candidates plus the installed set in
     /// the `sigmaos-pkg-solver` repo format (`{candidates, installed}`)
     /// so `sigmaos-pkg-solver --repo` can consume it directly.
@@ -481,5 +507,22 @@ mod tests {
         assert_eq!(cands.len(), 1);
         assert_eq!(cands[0]["name"], "a");
         assert_eq!(cands[0]["version"], "1.0");
+    }
+
+    #[test]
+    fn upgradable_lists_newer_candidates() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("a", "1.0"));
+        db.add("stable", pkg("b", "2.0"));
+        db.add("stable", pkg("c", "1.0"));
+        let installed = vec![
+            pkg("a", "0.9"),
+            pkg("b", "2.0"), // same version -> not upgradable
+            pkg("z", "9.9"), // not in pockets -> skipped
+        ];
+        let up = db.upgradable(&installed);
+        assert_eq!(up.len(), 1);
+        assert_eq!(up[0].0.name, "a");
+        assert_eq!(up[0].1.version, "1.0");
     }
 }

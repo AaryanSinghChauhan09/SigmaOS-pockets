@@ -49,6 +49,13 @@ enum Commands {
     },
     /// Save the database.
     Save,
+    /// List installed packages with a newer pocket candidate
+    /// (`apt list --upgradable` analogue). Requires --installed.
+    Upgradable {
+        /// JSON file with installed Package records.
+        #[arg(long)]
+        installed: PathBuf,
+    },
     /// Export pocket-selected candidates + installed set as a
     /// sigmaos-pkg-solver repo JSON (stdout or --out file).
     Export {
@@ -155,6 +162,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let db = load(&cli.db)?;
             db.save(&path)?;
             println!("saved {}", path.display());
+        }
+        Commands::Upgradable { installed } => {
+            let db = load(&cli.db)?;
+            let pkgs: Vec<Package> = serde_json::from_str(&std::fs::read_to_string(installed)?)?;
+            for (old, new) in db.upgradable(&pkgs) {
+                println!("{} {} -> {}", old.name, old.version, new.version);
+            }
         }
         Commands::Export { installed, out } => {
             let db = load(&cli.db)?;
