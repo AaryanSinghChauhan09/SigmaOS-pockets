@@ -136,6 +136,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let prio = db.priorities.get(p).copied().unwrap_or(500);
                 println!("{:<18} {:>4} package(s)  priority {}", p, pkgs.len(), prio);
             }
+            if !db.holds.is_empty() {
+                println!("holds: {} package(s) held", db.holds.len());
+            }
         }
         Commands::Candidates => {
             let db = load(&cli.db)?;
