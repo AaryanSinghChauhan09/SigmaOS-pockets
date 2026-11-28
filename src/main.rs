@@ -196,7 +196,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let db = load(&cli.db)?;
             let pkgs: Vec<Package> = serde_json::from_str(&std::fs::read_to_string(installed)?)?;
             for (old, new) in db.upgradable(&pkgs) {
-                println!("{} {} -> {}", old.name, old.version, new.version);
+                if db.holds.contains(&old.name) {
+                    println!("{} {} -> {} (held)", old.name, old.version, new.version);
+                } else {
+                    println!("{} {} -> {}", old.name, old.version, new.version);
+                }
             }
         }
         Commands::Export {
