@@ -53,6 +53,10 @@ enum Commands {
     Hold { name: String },
     /// Release a hold.
     Unhold { name: String },
+    /// Remove pin rules for a package name.
+    Unpin { package: String },
+    /// List pin rules.
+    Pins,
     /// List held packages.
     Holds,
     /// List installed packages with a newer pocket candidate
@@ -180,6 +184,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("unheld {}", name);
             } else {
                 println!("{} was not held", name);
+            }
+        }
+        Commands::Unpin { package } => {
+            let mut db = load(&cli.db)?;
+            let before = db.pins.len();
+            db.pins.retain(|p| p.package != package);
+            let removed = before - db.pins.len();
+            if removed > 0 {
+                db.save(&path)?;
+            }
+            println!("removed {} pin rule(s) for {}", removed, package);
+        }
+        Commands::Pins => {
+            for p in &load(&cli.db)?.pins {
+                println!(
+                    "{} {} {} -> priority {}",
+                    p.package,
+                    p.pocket,
+                    p.version.as_deref().unwrap_or("*"),
+                    p.priority
+                );
             }
         }
         Commands::Holds => {
