@@ -560,4 +560,18 @@ mod tests {
         assert_eq!(up[0].0.name, "a");
         assert_eq!(up[0].1.version, "1.0");
     }
+
+    #[test]
+    fn holds_roundtrip_and_export() {
+        let mut db = PocketDb::new();
+        db.hold("firefox");
+        db.hold("kernel");
+        assert!(db.unhold("firefox"));
+        assert!(!db.unhold("firefox"));
+        assert_eq!(db.held_list(), vec!["kernel"]);
+        // export includes held set for the solver
+        let json = db.solver_repo_json(&[]).unwrap();
+        assert!(json.contains("\"held\""));
+        assert!(json.contains("kernel"));
+    }
 }
