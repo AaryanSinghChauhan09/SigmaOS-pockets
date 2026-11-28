@@ -255,6 +255,23 @@ impl PocketDb {
             .collect()
     }
 
+    /// Serialize pocket-selected candidates plus the installed set in
+    /// the `sigmaos-pkg-solver` repo format (`{candidates, installed}`)
+    /// so `sigmaos-pkg-solver --repo` can consume it directly.
+    pub fn solver_repo_json(&self, installed: &[Package]) -> Result<String, PocketError> {
+        #[derive(Serialize)]
+        struct Repo<'a> {
+            candidates: Vec<&'a Package>,
+            installed: &'a [Package],
+        }
+        let cands = self.candidates();
+        let repo = Repo {
+            candidates: cands.values().collect(),
+            installed,
+        };
+        Ok(serde_json::to_string_pretty(&repo)?)
+    }
+
     /// Save the database as JSON.
     pub fn save(&self, path: &Path) -> Result<(), PocketError> {
         let text = serde_json::to_string_pretty(self)?;
@@ -448,5 +465,21 @@ mod tests {
         assert_eq!(c.len(), 2);
         assert_eq!(c["a"].version, "1.0");
         assert_eq!(c["b"].version, "1.0");
+    }
+
+    #[test]
+    fn solver_repo_json_matches_solver_format() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("a", "1.0"));
+        db.add("testing", pkg("a", "2.0"));
+        let json = db.solver_repo_json(&[]).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert!(v["candidates"].is_array());
+        assert!(v["installed"].is_array());
+        // candidate should be stable 1.0 (priority 990 > 500)
+        let cands = v["candidates"].as_array().unwrap();
+        assert_eq!(cands.len(), 1);
+        assert_eq!(cands[0]["name"], "a");
+        assert_eq!(cands[0]["version"], "1.0");
     }
 }

@@ -49,6 +49,16 @@ enum Commands {
     },
     /// Save the database.
     Save,
+    /// Export pocket-selected candidates + installed set as a
+    /// sigmaos-pkg-solver repo JSON (stdout or --out file).
+    Export {
+        /// JSON file with installed Package records (optional).
+        #[arg(long)]
+        installed: Option<PathBuf>,
+        /// Write to file instead of stdout.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
 }
 
 fn db_path(cli: &Option<PathBuf>) -> PathBuf {
@@ -145,6 +155,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let db = load(&cli.db)?;
             db.save(&path)?;
             println!("saved {}", path.display());
+        }
+        Commands::Export { installed, out } => {
+            let db = load(&cli.db)?;
+            let installed_pkgs: Vec<Package> = match installed {
+                Some(f) => serde_json::from_str(&std::fs::read_to_string(f)?)
+                    .unwrap_or_else(|_| Vec::new()),
+                None => Vec::new(),
+            };
+            let json = db.solver_repo_json(&installed_pkgs)?;
+            match out {
+                Some(p) => {
+                    std::fs::write(&p, &json)?;
+                    println!("wrote {}", p.display());
+                }
+                None => print!("{}", json),
+            }
         }
     }
     Ok(())
