@@ -285,15 +285,27 @@ impl PocketDb {
     /// the `sigmaos-pkg-solver` repo format (`{candidates, installed}`)
     /// so `sigmaos-pkg-solver --repo` can consume it directly.
     pub fn solver_repo_json(&self, installed: &[Package]) -> Result<String, PocketError> {
+        self.solver_repo_json_with_held(installed, &[])
+    }
+
+    /// Like `solver_repo_json` but also emits the `held` package list
+    /// (apt-mark hold analogue) that sigmaos-pkg-solver understands.
+    pub fn solver_repo_json_with_held(
+        &self,
+        installed: &[Package],
+        held: &[String],
+    ) -> Result<String, PocketError> {
         #[derive(Serialize)]
         struct Repo<'a> {
             candidates: Vec<&'a Package>,
             installed: &'a [Package],
+            held: &'a [String],
         }
         let cands = self.candidates();
         let repo = Repo {
             candidates: cands.values().collect(),
             installed,
+            held,
         };
         Ok(serde_json::to_string_pretty(&repo)?)
     }
