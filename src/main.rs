@@ -49,6 +49,12 @@ enum Commands {
     },
     /// Save the database.
     Save,
+    /// Hold a package against upgrades.
+    Hold { name: String },
+    /// Release a hold.
+    Unhold { name: String },
+    /// List held packages.
+    Holds,
     /// List installed packages with a newer pocket candidate
     /// (`apt list --upgradable` analogue). Requires --installed.
     Upgradable {
@@ -160,6 +166,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             });
             db.save(&path)?;
             println!("pin saved to {}", path.display());
+        }
+        Commands::Hold { name } => {
+            let mut db = load(&cli.db)?;
+            db.hold(&name);
+            db.save(&path)?;
+            println!("held {}", name);
+        }
+        Commands::Unhold { name } => {
+            let mut db = load(&cli.db)?;
+            if db.unhold(&name) {
+                db.save(&path)?;
+                println!("unheld {}", name);
+            } else {
+                println!("{} was not held", name);
+            }
+        }
+        Commands::Holds => {
+            for h in load(&cli.db)?.held_list() {
+                println!("{}", h);
+            }
         }
         Commands::Save => {
             let db = load(&cli.db)?;

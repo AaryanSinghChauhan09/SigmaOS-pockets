@@ -152,6 +152,27 @@ pub struct PocketDb {
     /// Fallback priority per pocket name.
     #[serde(default)]
     pub priorities: BTreeMap<String, i32>,
+    /// Held package names (apt-mark hold analogue) — forwarded to the
+    /// solver via `solver_repo_json*` exports.
+    #[serde(default)]
+    pub holds: std::collections::BTreeSet<String>,
+}
+
+impl PocketDb {
+    /// Hold a package (prevent solver upgrades).
+    pub fn hold(&mut self, name: &str) {
+        self.holds.insert(name.to_string());
+    }
+
+    /// Release a hold.
+    pub fn unhold(&mut self, name: &str) -> bool {
+        self.holds.remove(name)
+    }
+
+    /// List held package names, sorted.
+    pub fn held_list(&self) -> Vec<&str> {
+        self.holds.iter().map(String::as_str).collect()
+    }
 }
 
 /// Errors from pocket operations.
@@ -172,6 +193,7 @@ impl PocketDb {
             pockets: BTreeMap::new(),
             pins: Vec::new(),
             priorities: default_priorities(),
+            holds: std::collections::BTreeSet::new(),
         }
     }
 
@@ -285,7 +307,8 @@ impl PocketDb {
     /// the `sigmaos-pkg-solver` repo format (`{candidates, installed}`)
     /// so `sigmaos-pkg-solver --repo` can consume it directly.
     pub fn solver_repo_json(&self, installed: &[Package]) -> Result<String, PocketError> {
-        self.solver_repo_json_with_held(installed, &[])
+        let held: Vec<String> = self.holds.iter().cloned().collect();
+        self.solver_repo_json_with_held(installed, &held)
     }
 
     /// Like `solver_repo_json` but also emits the `held` package list
