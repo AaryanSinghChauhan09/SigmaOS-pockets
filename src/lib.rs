@@ -606,4 +606,243 @@ mod tests {
         let p = path.unwrap();
         assert!(p.to_string_lossy().contains("pockets"));
     }
+
+    #[test]
+    fn empty_database_operations() {
+        let db = PocketDb::new();
+        assert!(db.candidates().is_empty());
+        assert!(db.entries("nonexistent").is_empty());
+        assert!(db.candidate("nonexistent").is_none());
+        assert!(db.policy("nonexistent").is_empty());
+        assert!(db.upgradable(&[]).is_empty());
+        assert!(db.held_list().is_empty());
+    }
+
+    #[test]
+    fn multiple_packages_same_pocket() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        db.add("stable", pkg("bar", "2.0"));
+        db.add("stable", pkg("baz", "3.0"));
+        assert_eq!(db.pockets["stable"].len(), 3);
+        assert_eq!(db.candidates().len(), 3);
+    }
+
+    #[test]
+    fn same_package_multiple_versions_same_pocket() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        db.add("stable", pkg("foo", "2.0"));
+        db.add("stable", pkg("foo", "3.0"));
+        // Should pick highest version within same pocket
+        let c = db.candidate("foo").unwrap();
+        assert_eq!(c.package.version, "3.0");
+        assert_eq!(c.pocket, "stable");
+    }
+
+    #[test]
+    fn candidate_priority_then_version() {
+        let mut db = PocketDb::new();
+        // Same priority pocket, different versions
+        db.add("stable", pkg("foo", "1.0"));
+        db.add("stable", pkg("foo", "2.0"));
+        db.add("testing", pkg("foo", "3.0")); // lower priority
+        let c = db.candidate("foo").unwrap();
+        // Should pick stable 2.0 (higher priority than testing 3.0)
+        assert_eq!(c.package.version, "2.0");
+        assert_eq!(c.pocket, "stable");
+    }
+
+    #[test]
+    fn pin_version_specific() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        db.add("testing", pkg("foo", "2.0"));
+        // Pin only version >=2.0 in testing to high priority
+        db.pins.push(Pin {
+            package: "foo".into(),
+            pocket: "testing".into(),
+            version: Some("foo>=2.0".into()),
+            priority: 990,
+        });
+        let c = db.candidate("foo").unwrap();
+        // Should pick testing 2.0 due to pin
+        assert_eq!(c.package.version, "2.0");
+        assert_eq!(c.pocket, "testing");
+    }
+
+    #[test]
+    fn pin_package_wide() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        db.add("testing", pkg("foo", "2.0"));
+        // Pin all versions of foo in testing to high priority
+        db.pins.push(Pin {
+            package: "foo".into(),
+            pocket: "testing".into(),
+            version: None,
+            priority: 990,
+        });
+        let c = db.candidate("foo").unwrap();
+        assert_eq!(c.package.version, "2.0");
+        assert_eq!(c.pocket, "testing");
+    }
+
+    #[test]
+    fn pin_multiple_highest_wins() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        db.add("testing", pkg("foo", "2.0"));
+        // Two pins with different priorities
+        db.pins.push(Pin {
+            package: "foo".into(),
+            pocket: "testing".into(),
+            version: None,
+            priority: 500,
+        });
+        db.pins.push(Pin {
+            package: "foo".into(),
+            pocket: "testing".into(),
+            version: None,
+            priority: 990,
+        });
+        // Should use highest pin priority (990)
+        let entries = db.entries("foo");
+        let testing_entry = entries.iter().find(|e| e.pocket == "testing").unwrap();
+        assert_eq!(testing_entry.priority, 990);
+    }
+
+    #[test]
+    fn policy_sorted_by_priority_then_version() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        db.add("testing", pkg("foo", "2.0"));
+        db.add("unstable", pkg("foo", "3.0"));
+        let policy = db.policy("foo");
+        assert_eq!(policy.len(), 3);
+        // Should be sorted by priority (stable > testing > unstable)
+        assert_eq!(policy[0].pocket, "stable");
+        assert_eq!(policy[1].pocket, "testing");
+        assert_eq!(policy[2].pocket, "unstable");
+    }
+
+    #[test]
+    fn candidates_returns_best_per_package() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        db.add("testing", pkg("foo", "2.0"));
+        db.add("stable", pkg("bar", "1.0"));
+        db.add("testing", pkg("bar", "2.0"));
+        let cands = db.candidates();
+        assert_eq!(cands.len(), 2);
+        // foo should be stable 1.0, bar should be stable 1.0
+        assert_eq!(cands["foo"].version, "1.0");
+        assert_eq!(cands["bar"].version, "1.0");
+    }
+
+    #[test]
+    fn upgradable_empty_installed() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        let up = db.upgradable(&[]);
+        assert!(up.is_empty());
+    }
+
+    #[test]
+    fn upgradable_same_version_not_listed() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        let installed = vec![pkg("foo", "1.0")];
+        let up = db.upgradable(&installed);
+        assert!(up.is_empty());
+    }
+
+    #[test]
+    fn upgradable_older_installed() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "2.0"));
+        let installed = vec![pkg("foo", "1.0")];
+        let up = db.upgradable(&installed);
+        assert_eq!(up.len(), 1);
+        assert_eq!(up[0].0.version, "1.0");
+        assert_eq!(up[0].1.version, "2.0");
+    }
+
+    #[test]
+    fn save_load_preserves_holds() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("pockets.json");
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        db.hold("foo");
+        db.save(&path).unwrap();
+        let loaded = PocketDb::load(&path).unwrap();
+        assert_eq!(loaded.pockets.len(), 1);
+        assert!(loaded.holds.contains("foo"));
+    }
+
+    #[test]
+    fn load_missing_file_fails() {
+        let path = PathBuf::from("/nonexistent/path/pockets.json");
+        assert!(PocketDb::load(&path).is_err());
+    }
+
+    #[test]
+    fn load_corrupt_json_fails() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("corrupt.json");
+        std::fs::write(&path, "{ invalid json").unwrap();
+        assert!(PocketDb::load(&path).is_err());
+    }
+
+    #[test]
+    fn hold_unhold_edge_cases() {
+        let mut db = PocketDb::new();
+        // Hold same package twice (should be idempotent)
+        db.hold("foo");
+        db.hold("foo");
+        assert_eq!(db.held_list().len(), 1);
+        // Unhold non-existent package
+        assert!(!db.unhold("nonexistent"));
+        // Unhold existing
+        assert!(db.unhold("foo"));
+        assert!(db.held_list().is_empty());
+    }
+
+    #[test]
+    fn solver_repo_json_includes_all_candidates() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "1.0"));
+        db.add("stable", pkg("bar", "2.0"));
+        db.add("testing", pkg("baz", "3.0"));
+        let json = db.solver_repo_json(&[]).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let cands = v["candidates"].as_array().unwrap();
+        assert_eq!(cands.len(), 3);
+        // Should include all unique package names
+        let names: Vec<&str> = cands.iter().map(|c| c["name"].as_str().unwrap()).collect();
+        assert!(names.contains(&"foo"));
+        assert!(names.contains(&"bar"));
+        assert!(names.contains(&"baz"));
+    }
+
+    #[test]
+    fn solver_repo_json_with_installed() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("foo", "2.0"));
+        let installed = vec![pkg("foo", "1.0")];
+        let json = db.solver_repo_json(&installed).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert_eq!(v["installed"].as_array().unwrap().len(), 1);
+        assert_eq!(v["installed"][0]["version"], "1.0");
+    }
+
+    #[test]
+    fn priority_of_custom_pocket() {
+        let mut db = PocketDb::new();
+        db.add("custom", pkg("foo", "1.0"));
+        // Custom pocket not in defaults gets priority 500
+        let entries = db.entries("foo");
+        assert_eq!(entries[0].priority, 500);
+    }
 }
