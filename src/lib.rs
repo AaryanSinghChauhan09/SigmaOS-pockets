@@ -574,4 +574,36 @@ mod tests {
         assert!(json.contains("\"held\""));
         assert!(json.contains("kernel"));
     }
+
+    #[test]
+    fn entries_returns_all_pocket_versions() {
+        let mut db = PocketDb::new();
+        db.add(pocket::STABLE, pkg("foo", "1.0"));
+        db.add(pocket::TESTING, pkg("foo", "2.0"));
+        db.add(pocket::UNSTABLE, pkg("foo", "3.0"));
+        let entries = db.entries("foo");
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0].pocket, pocket::STABLE);
+        assert_eq!(entries[1].pocket, pocket::TESTING);
+        assert_eq!(entries[2].pocket, pocket::UNSTABLE);
+    }
+
+    #[test]
+    fn solver_repo_json_with_held_exports_held_set() {
+        let mut db = PocketDb::new();
+        db.add("stable", pkg("a", "1.0"));
+        db.hold("a");
+        let json = db.solver_repo_json_with_held(&[], &["a".into()]).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert!(v["held"].is_array());
+        assert!(v["held"].as_array().unwrap().iter().any(|h| h == "a"));
+    }
+
+    #[test]
+    fn default_path_returns_xdg_path() {
+        let path = PocketDb::default_path();
+        assert!(path.is_some());
+        let p = path.unwrap();
+        assert!(p.to_string_lossy().contains("pockets"));
+    }
 }
