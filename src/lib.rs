@@ -393,6 +393,7 @@ mod tests {
             depends: vec![],
             provides: vec![],
             conflicts: vec![],
+            files: vec![],
             installed: false,
         }
     }
