@@ -9,7 +9,7 @@ version = "0.1.0"
 format = "source"
 id = "sigmaos-pockets"
 license = "GPL-3.0-or-later"
-description = ""
+description = "Debian-style release pockets with apt-style pin priorities."
 
 [component.metadata]
 category = "sigmaos"
