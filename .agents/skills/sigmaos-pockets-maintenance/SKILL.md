@@ -1,6 +1,6 @@
 ---
 name: sigmaos-pockets-maintenance
-description: Maintain SigmaOS-pockets (sigmaos): Debian-style release pockets with apt-style pin priorities.
+description: "Maintain SigmaOS-pockets (sigmaos): Debian-style release pockets with apt-style pin priorities."
 ---
 
 # SigmaOS-pockets Maintenance & Parity Skill
