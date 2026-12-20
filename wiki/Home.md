@@ -1,6 +1,6 @@
 # SigmaOS-pockets
 
-SigmaOS -pockets component.
+Debian-style release pockets with apt-style pin priorities.
 
 ## Overview
 
