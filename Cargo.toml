@@ -3,7 +3,7 @@ name = "sigmaos-pockets"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Debian-style release pockets with apt-style pin priorities."
+description = "Debian-style release pockets — packages in named pockets with apt-style pin priorities"
 
 [dependencies]
 sigmaos-pkg-core = { git = "https://github.com/AaryanSinghChauhan09/SigmaOS-pkg-core.git", rev = "8c68bc14ea454e7f1277bc36b9eedc7965d63a02" }

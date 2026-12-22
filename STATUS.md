@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Debian-style release pockets with apt-style pin priorities.
+- **Description:** Debian-style release pockets — packages in named pockets with apt-style pin priorities
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `pockets` · Version `0.1.0` · Kind `release` · Category `sigmaos`
 - **Declared Maturity:** `Stable` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

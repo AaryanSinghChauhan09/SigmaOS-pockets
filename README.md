@@ -1,8 +1,6 @@
 # SigmaOS-pockets
 
-SigmaOS component: **pockets** — Debian-style release pockets
-(stable/testing/unstable + updates/security) with apt-style pin
-priorities, per DISTRO_INSPIRATION_PLAN.
+Debian-style release pockets — packages in named pockets with apt-style pin priorities.
 
 ## Structure
 

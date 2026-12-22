@@ -1,10 +1,10 @@
 # SigmaOS-pockets Component Wiki
 
-Debian-style release pockets with apt-style pin priorities.
+Debian-style release pockets — packages in named pockets with apt-style pin priorities
 
 ## Overview
 
-SigmaOS-pockets is a SigmaOS component. **Kind:** release · **Category:** sigmaos
+Debian-style release pockets — packages in named pockets with apt-style pin priorities . **Kind:** release · **Category:** sigmaos
 
 **Provides:** `pockets`
 
