@@ -3,7 +3,7 @@
 # ---
 
 [component]
-name = "pockets"
+name = "SigmaOS-pockets"
 kind = "release"
 version = "0.1.0"
 format = "source"
