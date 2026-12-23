@@ -8,6 +8,7 @@ kind = "release"
 version = "0.1.0"
 format = "source"
 id = "sigmaos-pockets"
+language = "rust"
 license = "GPL-3.0-or-later"
 description = "Debian-style release pockets — packages in named pockets with apt-style pin priorities"
 
